@@ -476,8 +476,9 @@ public class NewRelicMethodsImplementation : INewRelicMethods
 
     public void RecordException(Exception exception, Dictionary<string, object> attributes)
     {
-        List<NativeStackFrame> stackFrames = StackTraceParser.Parse(exception.StackTrace).ToList();
         var _stackFramesArray = new NSMutableArray();
+        List<NativeStackFrame> stackFrames = StackTraceParser.ParseException(exception).ToList();
+
         foreach (NativeStackFrame length in stackFrames)
         {
             var stackFrameKeys = new object[] { "file", "line", "method", "class" };

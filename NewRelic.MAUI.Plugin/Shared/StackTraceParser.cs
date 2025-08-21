@@ -13,17 +13,6 @@ namespace NewRelic.MAUI.Plugin
 {
     internal static class StackTraceParser
     {
-#if DEBUG
-        private static readonly Regex _regex =
-           new Regex(@"\s*at (?<className>\S+)\.(?<methodName>\S+\(.*\))( in (?<fileName>.+)):line (?<lineNumber>\d+)*$",
-                RegexOptions.Multiline | RegexOptions.ExplicitCapture);
-#else
-       private static readonly Regex _regex =
-           new Regex(@"\s*at (?<className>\S+)\.(?<methodName>\S+\(.*\))( in (?<fileName>.+))*$",
-                RegexOptions.Multiline | RegexOptions.ExplicitCapture);
-#endif
-
-
         public static IEnumerable<NativeStackFrame> Parse(Exception exception)
         {
             var stackFrames = new List<NativeStackFrame>();
@@ -36,7 +25,7 @@ namespace NewRelic.MAUI.Plugin
             {
                 if (exception == null) return;
 
-                stackFrames.AddRange(Parse(exception.StackTrace));
+                stackFrames.AddRange(Parse(exception));
 
                 if (exception is AggregateException aggregateException)
                 {
@@ -98,20 +87,20 @@ namespace NewRelic.MAUI.Plugin
             return (namespaceName, className);
         }
 
-        public static IEnumerable<NativeStackFrame> Parse(string stackTrace)
+        public static IEnumerable<NativeStackFrame> ParseException(Exception ex)
         {
-            if (string.IsNullOrEmpty(stackTrace)) yield break;
+            if (ex == null) yield break;
 
-            foreach (Match match in _regex.Matches(stackTrace))
+            System.Diagnostics.StackTrace stackTrace = new System.Diagnostics.StackTrace(ex, true);
+            foreach (var frame in stackTrace.GetFrames() ?? Array.Empty<StackFrame>())
             {
-                var className = match.Groups["className"].Value;
-                var methodName = match.Groups["methodName"].Value;
+                var method = frame.GetMethod();
+                if (method == null) continue;
 
-                var lineNumberGroup = match.Groups["lineNumber"];
-                var lineNumber = lineNumberGroup.Success ? int.Parse(lineNumberGroup.Value) : 0;
-
-                var fileNameGroup = match.Groups["fileName"];
-                var fileName = fileNameGroup.Success && lineNumber > 0 ? fileNameGroup.Value : "<unknown>";
+                var className = method.DeclaringType?.FullName ?? "<unknown class>";
+                var methodName = method.Name;
+                var fileName = frame.GetFileName() ?? "<unknown file>";
+                var lineNumber = frame.GetFileLineNumber();
 
                 yield return new NativeStackFrame(className, methodName, fileName, lineNumber);
             }
